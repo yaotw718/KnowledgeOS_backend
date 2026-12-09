@@ -5,21 +5,31 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
-	"gorm.io/gorm"
 
 	"github.com/yaotw718/knowledgeos_backend/internal/handler"
 	"github.com/yaotw718/knowledgeos_backend/internal/middleware"
 	"github.com/yaotw718/knowledgeos_backend/internal/response"
 )
 
-func New(db *gorm.DB, logger *zap.Logger) *gin.Engine {
+// Deps 是路由层需要的已装配依赖。
+// 用结构体传参，新增 handler 时不必反复改函数签名。
+type Deps struct {
+	Logger *zap.Logger
+	Health *handler.HealthHandler
+}
+
+func New(deps Deps) *gin.Engine {
 	r := gin.New()
+
+	// 顺序有意义：RequestID 必须在 Logger 之前，
+	// 否则日志里拿不到本次请求的 ID。
 	r.Use(gin.Recovery())
-	r.Use(middleware.RequestLogger(logger))
+	r.Use(middleware.RequestID())
+	r.Use(middleware.RequestLogger(deps.Logger))
 
 	v1 := r.Group("/api/v1")
 	{
-		v1.GET("/health", handler.Health(db))
+		v1.GET("/health", deps.Health.Check)
 	}
 
 	r.NoRoute(func(c *gin.Context) {

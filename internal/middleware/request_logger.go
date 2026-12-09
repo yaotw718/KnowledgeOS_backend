@@ -14,6 +14,7 @@ func RequestLogger(logger *zap.Logger) gin.HandlerFunc {
 		c.Next()
 
 		fields := []zap.Field{
+			zap.String("request_id", GetRequestID(c)),
 			zap.String("method", c.Request.Method),
 			zap.String("path", c.Request.URL.Path),
 			zap.Int("status", c.Writer.Status()),
