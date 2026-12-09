@@ -33,7 +33,7 @@ func (h *HealthHandler) Check(c *gin.Context) {
 	// 降级必须让探针看见：返回 200 会让 K8s / 负载均衡误判为健康，
 	// 于是故障实例被继续打流量，这比直接失败更难排查。
 	if report.Status != service.HealthStatusOK {
-		response.JSON(c, http.StatusServiceUnavailable, 50300, "service degraded", payload)
+		response.JSON(c, http.StatusServiceUnavailable, response.CodeDegraded, "service degraded", payload)
 		return
 	}
 
