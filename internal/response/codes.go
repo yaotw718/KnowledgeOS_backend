@@ -4,6 +4,8 @@ package response
 // 两个维度都需要正确，调用方各自判断。
 const (
 	CodeInvalidRequest     = 40000
+	CodePasswordPadding    = 40010
+	CodePasswordTooLong    = 40011
 	CodeUnauthorized       = 40100
 	CodeTokenExpired       = 40101
 	CodeInvalidCredentials = 40102

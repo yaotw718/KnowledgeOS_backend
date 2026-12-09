@@ -30,6 +30,10 @@ func (h *AuthHandler) Register(c *gin.Context) {
 
 	result, err := h.auth.Register(c.Request.Context(), req.Email, req.Password, req.Nickname)
 	if err != nil {
+		if respondPasswordFormatError(c, err) {
+			return
+		}
+
 		if errors.Is(err, service.ErrEmailTaken) {
 			response.Error(c, http.StatusConflict, response.CodeEmailTaken, "email already registered")
 			return
@@ -53,6 +57,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 	result, err := h.auth.Login(c.Request.Context(), req.Email, req.Password)
 	if err != nil {
+		if respondPasswordFormatError(c, err) {
+			return
+		}
+
 		if errors.Is(err, service.ErrInvalidCredentials) {
 			response.Error(c, http.StatusUnauthorized, response.CodeInvalidCredentials, "invalid email or password")
 			return
@@ -64,6 +72,21 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	}
 
 	response.Success(c, toAuthResponse(result))
+}
+
+// respondPasswordFormatError 把密码格式问题映射为 400 并返回已处理，
+// 避免注册与登录两处重复写同一段 switch。
+func respondPasswordFormatError(c *gin.Context, err error) bool {
+	switch {
+	case errors.Is(err, service.ErrPasswordPadding):
+		response.Error(c, http.StatusBadRequest, response.CodePasswordPadding, "password must not start or end with whitespace")
+		return true
+	case errors.Is(err, service.ErrPasswordTooLong):
+		response.Error(c, http.StatusBadRequest, response.CodePasswordTooLong, "password must not exceed 72 bytes")
+		return true
+	default:
+		return false
+	}
 }
 
 func toAuthResponse(result service.AuthResult) dto.AuthResponse {

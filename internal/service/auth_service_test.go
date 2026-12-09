@@ -244,3 +244,74 @@ func TestGetUser(t *testing.T) {
 		t.Fatalf("expected ErrUserNotFound, got %v", err)
 	}
 }
+
+func TestValidatePassword(t *testing.T) {
+	tests := []struct {
+		name     string
+		password string
+		wantErr  error
+	}{
+		{name: "plain password", password: "password123"},
+		{name: "inner space is preserved", password: "pass word 123"},
+		{name: "leading space", password: " password123", wantErr: ErrPasswordPadding},
+		{name: "trailing space", password: "password123 ", wantErr: ErrPasswordPadding},
+		{name: "trailing tab", password: "password123\t", wantErr: ErrPasswordPadding},
+		{name: "72 bytes is allowed", password: strings.Repeat("a", 72)},
+		{name: "73 bytes is rejected", password: strings.Repeat("a", 73), wantErr: ErrPasswordTooLong},
+		// validator 的 max 按字符数计算会放过这个值，bcrypt 会拒绝，所以按字节判断。
+		{name: "25 chinese chars are 75 bytes", password: strings.Repeat("密", 25), wantErr: ErrPasswordTooLong},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validatePassword(tt.password)
+
+			if tt.wantErr == nil {
+				if err != nil {
+					t.Fatalf("expected no error, got %v", err)
+				}
+
+				return
+			}
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("expected %v, got %v", tt.wantErr, err)
+			}
+		})
+	}
+}
+
+func TestRegisterRejectsPaddedPassword(t *testing.T) {
+	repo := newFakeUserRepository()
+	svc := NewAuthService(repo, fakeTokenManager{})
+
+	_, err := svc.Register(context.Background(), "pad@example.com", " password123", "User")
+	if !errors.Is(err, ErrPasswordPadding) {
+		t.Fatalf("expected ErrPasswordPadding, got %v", err)
+	}
+
+	if len(repo.users) != 0 {
+		t.Fatalf("no user should be created, got %d", len(repo.users))
+	}
+}
+
+func TestLoginRejectsPaddedPasswordBeforeCredentialCheck(t *testing.T) {
+	repo := newFakeUserRepository()
+	svc := NewAuthService(repo, fakeTokenManager{})
+
+	if _, err := svc.Register(context.Background(), "user@example.com", "password123", "User"); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+
+	// 多打一个空格应被明确告知是格式问题，而不是笼统的凭据错误。
+	_, err := svc.Login(context.Background(), "user@example.com", "password123 ")
+	if !errors.Is(err, ErrPasswordPadding) {
+		t.Fatalf("expected ErrPasswordPadding, got %v", err)
+	}
+
+	// 账号不存在时也返回同样的格式错误，不构成用户枚举。
+	_, err = svc.Login(context.Background(), "nobody@example.com", "password123 ")
+	if !errors.Is(err, ErrPasswordPadding) {
+		t.Fatalf("expected ErrPasswordPadding for unknown email, got %v", err)
+	}
+}

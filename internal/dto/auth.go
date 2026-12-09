@@ -3,9 +3,10 @@ package dto
 import "time"
 
 type RegisterRequest struct {
-	Email    string `json:"email" binding:"required,email,max=255"`
-	// bcrypt 只处理前 72 字节，超出会被拒绝，因此在这里就限制长度。
-	Password string `json:"password" binding:"required,min=8,max=72"`
+	Email string `json:"email" binding:"required,email,max=255"`
+	// max 在 validator 里按字符数计算，而 bcrypt 的上限是 72 字节，
+	// 中文密码会被漏掉，因此长度与首尾空格都交给 service 按字节校验。
+	Password string `json:"password" binding:"required,min=8"`
 	Nickname string `json:"nickname" binding:"required,min=1,max=64"`
 }
 

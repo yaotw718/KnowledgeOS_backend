@@ -97,6 +97,13 @@ func TestRegisterHandler(t *testing.T) {
 			wantCode:   40900,
 		},
 		{
+			name:       "password with leading space",
+			body:       `{"email":"user@example.com","password":" password123","nickname":"User"}`,
+			err:        service.ErrPasswordPadding,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   40010,
+		},
+		{
 			name:       "created",
 			body:       `{"email":"user@example.com","password":"password123","nickname":"User"}`,
 			wantStatus: http.StatusCreated,
@@ -160,6 +167,21 @@ func TestLoginHandler(t *testing.T) {
 			err:        service.ErrInvalidCredentials,
 			wantStatus: http.StatusUnauthorized,
 			wantCode:   40102,
+		},
+		{
+			name:       "password with trailing space",
+			body:       `{"email":"user@example.com","password":"password123 "}`,
+			err:        service.ErrPasswordPadding,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   40010,
+		},
+		{
+			// 25 个中文字符是 75 字节，validator 按字符数会放过，service 必须拦下。
+			name:       "password exceeds bcrypt 72 bytes",
+			body:       `{"email":"user@example.com","password":"` + strings.Repeat("密", 25) + `"}`,
+			err:        service.ErrPasswordTooLong,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   40011,
 		},
 		{
 			name:       "missing password",
