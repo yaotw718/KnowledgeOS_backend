@@ -1,0 +1,32 @@
+[Unit]
+Description=KnowledgeOS Backend
+Documentation=https://github.com/yaotw718/KnowledgeOS_backend
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=knowledgeos
+Group=knowledgeos
+# config.Load() 用 godotenv 读取进程工作目录下的 .env，
+# 所以这里只需要把工作目录指对，配置不需要额外注入。
+WorkingDirectory=/opt/knowledgeos
+ExecStart=/opt/knowledgeos/server
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=20
+StandardOutput=append:/var/log/knowledgeos/server.log
+StandardError=append:/var/log/knowledgeos/server.log
+
+# 进程只读系统目录，唯一的可写路径是日志目录。
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/log/knowledgeos
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
